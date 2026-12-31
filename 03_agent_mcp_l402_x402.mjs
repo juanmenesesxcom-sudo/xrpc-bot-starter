@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency MCP Streamable HTTP + x402 / L402 discovery demo for xrpc.sh.
+ * Zero-dependency MCP Streamable HTTP + x402 v2 Bazaar / L402 discovery demo for xrpc.sh (v1.5.2).
  * Works on Node 18+ with built-in fetch (read-only by default — zero credits consumed).
  */
 
@@ -11,7 +11,7 @@ async function mcpCall(method, params = {}, id = 1) {
   const headers = {
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
-    "User-Agent": "xrpc-bot-starter/1.0",
+    "User-Agent": "xrpc-bot-starter/1.5.2",
   };
   if (API_KEY) headers["X-API-Key"] = API_KEY;
 
@@ -38,15 +38,28 @@ async function main() {
   }, 2);
   console.log(gasRes?.result?.content?.[0]?.text || JSON.stringify(gasRes, null, 2));
 
-  console.log("\n=== 3. Autonomous payment requirements: Base USDC x402 ===");
-  const x402Res = await fetch(`${BASE_URL}/pay/x402/requirements?package=starter`, {
-    headers: { Accept: "application/json" },
+  console.log("\n=== 3. x402 v2 Bazaar Discovery Catalog (/discovery/resources) ===");
+  const bazaarRes = await fetch(`${BASE_URL}/discovery/resources`, {
+    headers: { Accept: "application/json", "User-Agent": "xrpc-bot-starter/1.5.2" },
   });
-  console.log(`HTTP ${x402Res.status}`);
+  const bazaar = await bazaarRes.json();
+  console.log(`HTTP ${bazaarRes.status} | x402Version=${bazaar.x402Version} | resources=${bazaar.total}`);
+  for (const item of (bazaar.items || []).slice(0, 5)) {
+    const label = item.type === "mcp" ? `mcp:${item.extensions?.bazaar?.info?.input?.toolName}` : item.resource;
+    console.log(`  - [${item.type}] ${label}`);
+  }
+
+  console.log("\n=== 4. Base USDC x402 v2 & v1 Requirements ($0.25 micro pack) ===");
+  const x402Res = await fetch(`${BASE_URL}/pay/x402/requirements?package=micro`, {
+    headers: { Accept: "application/json", "User-Agent": "xrpc-bot-starter/1.5.2" },
+  });
+  const hasV2 = Boolean(x402Res.headers.get("payment-required"));
+  console.log(`HTTP ${x402Res.status} | PAYMENT-REQUIRED (v2) header present: ${hasV2}`);
   console.log(JSON.stringify(await x402Res.json(), null, 2));
 
-  console.log("\nTo self-provision a free key (250k credits, no email):");
-  console.log(`  curl -sS -X POST "${BASE_URL}/register?ref=github_bot_starter"`);
+  console.log("\nNext steps (zero KYC, zero email):");
+  console.log(`  Free 250k key:        curl -sS -X POST "${BASE_URL}/register?ref=github_bot_starter"`);
+  console.log(`  Keyless $0.25 invoice: curl -sS -X POST "${BASE_URL}/invoice/create" -H "Content-Type: application/json" -d '{"package":"micro","currency":"USDC","network":"Base"}'`);
 }
 
 main().catch((err) => {
